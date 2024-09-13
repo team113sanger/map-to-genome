@@ -1,0 +1,116 @@
+process GET_UNMAPPED_READS {
+    publishDir "${params.outdir}/fastq", pattern: "*.fq"
+    module "samtools-1.14/python-3.12.0"
+
+    input:
+        tuple val(SAMPLE_ID), path(BAM)
+
+    output:
+        tuple val(SAMPLE_ID), path("*_1.fq"), path("*_2.fq"), emit: fastqs
+
+    script:
+        """
+        samtools view -b -f 4 ${BAM} | \
+        samtools collate - -u -O | \
+        samtools fastq \
+            -c 6 \
+            -@ 8 \
+            -1 ${SAMPLE_ID}_1.fq \
+            -2 ${SAMPLE_ID}_2.fq \
+            -0 /dev/null \
+            -s /dev/null \
+            -n
+        """
+
+        stub:
+        """
+        touch ${SAMPLE_ID}_1.fq
+        touch ${SAMPLE_ID}_2.fq
+        """
+
+}
+
+process MAP_TO_GENOME {
+    publishDir "${params.outdir}/bam", pattern: "*.bam"
+    module "bwa-0.7.17"
+    module "samtools-1.14/python-3.12.0"
+
+    input:
+        tuple val(SAMPLE_ID), path(FASTQ1), path(FASTQ2), val(ORGANISM), path(REFERENCE)
+
+    output:
+        tuple val(SAMPLE_ID), path("*.bam"), val(ORGANISM), path(REFERENCE), emit: bam
+
+    script:
+        """
+        bwa index ${REFERENCE}
+
+        bwa mem -t 2 . ${FASTQ1} ${FASTQ2} | \
+        samtools sort -@ 2 -o ${SAMPLE_ID}_${ORGANISM}_mapping.bam -
+        """
+
+    stub:
+        """
+        touch ${SAMPLE_ID}_${ORGANISM}_mapping.bam
+        """
+
+}
+
+process GET_MAPPING_STATS {
+    publishDir "${params.outdir}/mapping_stats", pattern: "*.csv"
+    module "samtools-1.14/python-3.12.0"
+
+    input:
+        tuple val(SAMPLE_ID), path(BAM), val(ORGANISM), path(REFERENCE)
+
+    output:
+        tuple val(SAMPLE_ID), path("*.csv"), val(ORGANISM), path(REFERENCE), emit: mapping_stats
+
+    script:
+        """
+        # Count unmapped reads.
+        UNMAPPED_COUNT=\$(samtools view -c -f 4 ${BAM})
+
+        # Count mapped reads.
+        MAPPED_COUNT=\$(samtools view -c -F 4 ${BAM})
+
+        # Save values to output file.
+        echo "\${UNMAPPED_COUNT},\${MAPPED_COUNT}" > ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
+        """
+
+    stub:
+        """
+        touch ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
+        """
+
+}
+
+process COLLATE_MAPPING_STATS {
+    publishDir "${params.outdir}"
+
+    input:
+        val(ALL_MAPPING_STATS)
+
+    output:
+        path("*.csv")
+
+    script:
+        """
+        echo "sample,organism,unmapped_count,mapped_count" > collated_mapping_stats.csv
+
+        for STATS in ${ALL_MAPPING_STATS}; do
+            
+            SAMPLE_ID=\$(basename ${ALL_MAPPING_STATS} | awk -F '_' '{print \$1}')
+            ORGANISM=\$(basename ${ALL_MAPPING_STATS} | awk -F '_' '{print \$2}')
+
+            cat "\${SAMPLE_ID},\${ORGANISM},\${STATS}" >> collated_mapping_stats.csv
+
+        done
+        """
+
+    stub:
+        """
+        touch collated_mapping_stats.csv
+        """
+
+}

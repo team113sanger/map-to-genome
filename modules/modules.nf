@@ -45,7 +45,7 @@ process MAP_TO_GENOME {
         """
         bwa index ${REFERENCE}
 
-        bwa mem -t 2 . ${FASTQ1} ${FASTQ2} | \
+        bwa mem -t 2 ${REFERENCE} ${FASTQ1} ${FASTQ2} | \
         samtools sort -@ 2 -o ${SAMPLE_ID}_${ORGANISM}_mapping.bam -
         """
 
@@ -68,6 +68,9 @@ process GET_MAPPING_STATS {
 
     script:
         """
+        # Count all reads.
+        ALL_COUNT=\$(samtools view -c ${BAM})
+
         # Count unmapped reads.
         UNMAPPED_COUNT=\$(samtools view -c -f 4 ${BAM})
 
@@ -75,7 +78,7 @@ process GET_MAPPING_STATS {
         MAPPED_COUNT=\$(samtools view -c -F 4 ${BAM})
 
         # Save values to output file.
-        echo "\${UNMAPPED_COUNT},\${MAPPED_COUNT}" > ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
+        echo "\${ALL_COUNT},\${UNMAPPED_COUNT},\${MAPPED_COUNT}" > ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
         """
 
     stub:
@@ -96,7 +99,7 @@ process COLLATE_MAPPING_STATS {
 
     script:
         """
-        echo "sample,organism,unmapped_count,mapped_count" > collated_mapping_stats.csv
+        echo "sample,organism,all_count,unmapped_count,mapped_count" > collated_mapping_stats.csv
 
         for STATS in ${ALL_MAPPING_STATS}; do
             

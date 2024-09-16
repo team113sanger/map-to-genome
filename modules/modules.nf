@@ -93,6 +93,7 @@ process COLLATE_MAPPING_STATS {
 
     input:
         val(ALL_MAPPING_STATS)
+        path(MAPPING_STATS_DIR)
 
     output:
         path("*.csv")
@@ -101,12 +102,15 @@ process COLLATE_MAPPING_STATS {
         """
         echo "sample,organism,all_count,unmapped_count,mapped_count" > collated_mapping_stats.csv
 
-        for STATS in ${ALL_MAPPING_STATS}; do
-            
-            SAMPLE_ID=\$(basename ${ALL_MAPPING_STATS} | awk -F '_' '{print \$1}')
-            ORGANISM=\$(basename ${ALL_MAPPING_STATS} | awk -F '_' '{print \$2}')
+        for STATS in ${MAPPING_STATS_DIR}/*.csv; do
 
-            cat "\${SAMPLE_ID},\${ORGANISM},\${STATS}" >> collated_mapping_stats.csv
+            echo \${STATS}
+            
+            SAMPLE_ID=\$(basename \${STATS} | awk -F '_' '{print \$1}')
+            ORGANISM=\$(basename \${STATS} | awk -F '_' '{print \$2}')
+            VALUES=\$(cat \${STATS})
+
+            echo "\${SAMPLE_ID},\${ORGANISM},\${VALUES}" >> collated_mapping_stats.csv
 
         done
         """

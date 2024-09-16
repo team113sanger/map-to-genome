@@ -41,8 +41,13 @@ workflow {
         .map { it[1] }
         .collect()
         .set { all_mapping_stats }
+
+    mapping_stats_dir = file("${params.outdir}/mapping_stats")
     
     // Collate mapping statistics
-    COLLATE_MAPPING_STATS(all_mapping_stats)
+    COLLATE_MAPPING_STATS(
+        all_mapping_stats,
+        mapping_stats_dir
+    )
 
 }

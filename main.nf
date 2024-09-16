@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl = 2
 
-include { GET_UNMAPPED_READS; MAP_TO_GENOME; GET_MAPPING_STATS; COLLATE_MAPPING_STATS } from './modules/modules.nf'
+include { GET_UNMAPPED_READS; INDEX_GENOME; MAP_TO_GENOME; GET_MAPPING_STATS; COLLATE_MAPPING_STATS } from './modules/modules.nf'
 
 workflow {
     
@@ -27,8 +27,12 @@ workflow {
     GET_UNMAPPED_READS(bams)
         .set { fastqs }
 
+    // Index reference genomes.
+    INDEX_GENOME(ref_genomes)
+
     // Create combinations between FASTQ pairs and reference genomes.
-    combined = fastqs.combine(ref_genomes)
+    combined = fastqs.combine(INDEX_GENOME.out.ref_genome_files)
+    combined.view()
 
     // Align unmapped reads against given reference genomes.
     MAP_TO_GENOME(combined)

@@ -6,7 +6,9 @@ process GET_UNMAPPED_READS {
         tuple val(SAMPLE_ID), path(BAM)
 
     output:
-        tuple val(SAMPLE_ID), path("*_1.fq"), path("*_2.fq"), emit: fastqs
+        tuple val(SAMPLE_ID), 
+              path("*_1.fq"), 
+              path("*_2.fq"), emit: fastqs
 
     script:
         """
@@ -30,21 +32,62 @@ process GET_UNMAPPED_READS {
 
 }
 
+process INDEX_GENOME {
+    module "bwa-0.7.17"
+
+    input:
+        tuple val(ORGANISM), path(REFERENCE)
+
+    output:
+        tuple val(ORGANISM), 
+              path(REFERENCE), 
+              path("*.amb"),
+              path("*.ann"), 
+              path("*.bwt"), 
+              path("*.pac"), 
+              path("*.sa"), emit: ref_genome_files
+
+    script:
+        """
+        bwa index ${REFERENCE}
+        """
+
+    stub:
+        """
+        touch ${ORGANISM}.fa.amb
+        touch ${ORGANISM}.fa.ann
+        touch ${ORGANISM}.fa.bwt        
+        touch ${ORGANISM}.fa.pac
+        touch ${ORGANISM}.fa.sa
+        """
+
+}
+
 process MAP_TO_GENOME {
     publishDir "${params.outdir}/bam", pattern: "*.bam"
     module "bwa-0.7.17"
     module "samtools-1.14/python-3.12.0"
 
     input:
-        tuple val(SAMPLE_ID), path(FASTQ1), path(FASTQ2), val(ORGANISM), path(REFERENCE)
+        tuple val(SAMPLE_ID), 
+              path(FASTQ1), 
+              path(FASTQ2),
+              val(ORGANISM), 
+              path(REFERENCE), 
+              path(INDEX_AMB), 
+              path(INDEX_ANN),
+              path(INDEX_BWT), 
+              path(INDEX_PAC), 
+              path(INDEX_SA)
 
     output:
-        tuple val(SAMPLE_ID), path("*.bam"), val(ORGANISM), path(REFERENCE), emit: bam
+        tuple val(SAMPLE_ID),
+              path("*.bam"), 
+              val(ORGANISM), 
+              path(REFERENCE), emit: bam
 
     script:
         """
-        bwa index ${REFERENCE}
-
         bwa mem -t 2 ${REFERENCE} ${FASTQ1} ${FASTQ2} | \
         samtools sort -@ 2 -o ${SAMPLE_ID}_${ORGANISM}_mapping.bam -
         """
@@ -61,10 +104,16 @@ process GET_MAPPING_STATS {
     module "samtools-1.14/python-3.12.0"
 
     input:
-        tuple val(SAMPLE_ID), path(BAM), val(ORGANISM), path(REFERENCE)
+        tuple val(SAMPLE_ID), 
+              path(BAM), 
+              val(ORGANISM), 
+              path(REFERENCE)
 
     output:
-        tuple val(SAMPLE_ID), path("*.csv"), val(ORGANISM), path(REFERENCE), emit: mapping_stats
+        tuple val(SAMPLE_ID), 
+              path("*.csv"),
+              val(ORGANISM),
+              path(REFERENCE), emit: mapping_stats
 
     script:
         """

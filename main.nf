@@ -12,7 +12,7 @@ workflow {
     // BAM files.
     bams = Channel.fromPath(params.bam_files)       
         .splitCsv(header: true, sep: ",")
-        .map { row -> tuple(row.sample_id, row.bam_path) }
+        .map { row -> tuple(row.sample, row.bam) }
 
     // Reference genomes.
     ref_genomes = Channel.fromPath(params.ref_genomes)       

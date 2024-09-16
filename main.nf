@@ -17,7 +17,7 @@ workflow {
     // Reference genomes.
     ref_genomes = Channel.fromPath(params.ref_genomes)       
         .splitCsv(header: true, sep: ",")
-        .map { row -> tuple(row.organism, row.reference_prefix) }
+        .map { row -> tuple(row.organism, row.reference) }
 
     /************************/
     /**** Start analysis ****/
@@ -29,10 +29,10 @@ workflow {
 
     // Index reference genomes.
     INDEX_GENOME(ref_genomes)
+        .set { indexed_ref_genomes }
 
     // Create combinations between FASTQ pairs and reference genomes.
-    combined = fastqs.combine(INDEX_GENOME.out.ref_genome_files)
-    combined.view()
+    combined = fastqs.combine(indexed_ref_genomes)
 
     // Align unmapped reads against given reference genomes.
     MAP_TO_GENOME(combined)

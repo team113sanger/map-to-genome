@@ -1,0 +1,6 @@
+{
+    "bam_files": "/lustre/scratch124/casm/team113/users/jb62/projects/map-to-genome/test/sample_bams.csv",
+    "ref_genomes": "/lustre/scratch124/casm/team113/users/jb62/projects/map-to-genome/test/ref_genomes.csv",
+    "outdir": "/lustre/scratch124/casm/team113/users/jb62/projects/map-to-genome/test/results",
+    "copy_mode": "symlink"
+}

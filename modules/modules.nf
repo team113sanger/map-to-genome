@@ -126,8 +126,18 @@ process GET_MAPPING_STATS {
         # Count mapped reads.
         MAPPED_COUNT=\$(samtools view -c -F 4 ${BAM})
 
+        # Get mean and median mapping qualities for the mapped reads.
+        MEAN_AND_MEDIAN=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort | datamash -t, mean 1 median 1)
+
+        # Get min observed mapping quality for the mapped reads.
+        MIN_VAL=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort -n | head -1)
+
+        # Get max observed mapping quality for the mapped reads.
+        MAX_VAL=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort -n | tail -1)
+
         # Save values to output file.
-        echo "\${ALL_COUNT},\${UNMAPPED_COUNT},\${MAPPED_COUNT}" > ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
+        echo "\${ALL_COUNT},\${UNMAPPED_COUNT},\${MAPPED_COUNT},\${MEAN_AND_MEDIAN},\${MIN_VAL},\${MAX_VAL}" \
+            > ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
         """
 
     stub:
@@ -149,7 +159,8 @@ process COLLATE_MAPPING_STATS {
 
     script:
         """
-        echo "sample,organism,all_count,unmapped_count,mapped_count" > collated_mapping_stats.csv
+        echo "sample,organism,all_count,unmapped_count,mapped_count,mapped_mean_qual,mapped_median_qual,mapped_min_qual,mapped_max_qual" \
+            > collated_mapping_stats.csv
 
         for STATS in ${MAPPING_STATS_DIR}/*.csv; do
 

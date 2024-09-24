@@ -1,6 +1,6 @@
 process GET_UNMAPPED_READS {
     publishDir "${params.outdir}/fastq", pattern: "*.fq"
-    module "samtools-1.14/python-3.12.0"
+    module "samtools-1.19.2/python-3.11.6"
 
     input:
         tuple val(SAMPLE_ID), path(BAM)
@@ -66,7 +66,8 @@ process INDEX_GENOME {
 process MAP_TO_GENOME {
     publishDir "${params.outdir}/bam", pattern: "*.bam"
     module "bwa-0.7.17"
-    module "samtools-1.14/python-3.12.0"
+    module "samtools-1.19.2/python-3.11.6"
+    module "bedtools2-2.31.1/python-3.10.10"
 
     input:
         tuple val(SAMPLE_ID), 
@@ -82,14 +83,17 @@ process MAP_TO_GENOME {
 
     output:
         tuple val(SAMPLE_ID),
-              path("*.bam"), 
+              path("*.bam"),
               val(ORGANISM), 
               path(REFERENCE), emit: bam
 
     script:
         """
         bwa mem -t 2 ${REFERENCE} ${FASTQ1} ${FASTQ2} | \
-        samtools sort -@ 2 -o ${SAMPLE_ID}_${ORGANISM}_mapping.bam -
+        samtools collate - -u -O | \
+        samtools fixmate -@ 2 -m -u - - | \
+        samtools sort -@ 2 -u - | \
+        samtools markdup -@ 2 - ${SAMPLE_ID}_${ORGANISM}_mapping_sorted.dupmarked.bam
         """
 
     stub:
@@ -99,13 +103,70 @@ process MAP_TO_GENOME {
 
 }
 
+process BAM_TO_BED {
+    publishDir "${params.outdir}/bed/samples", pattern: "*.bed"
+    module "bedtools2-2.31.1/python-3.10.10"
+
+    input:
+        tuple val(SAMPLE_ID),
+              path(BAM), 
+              val(ORGANISM), 
+              path(REFERENCE)
+
+    output:
+        tuple val(SAMPLE_ID),
+              path(BAM),
+              path("*.bed"), 
+              val(ORGANISM), 
+              path(REFERENCE), emit: sample_bed
+
+    script:
+        """
+        # Generate BED file from BAM for downstream use.
+        bedtools bamtobed -i ${SAMPLE_ID}_${ORGANISM}_mapping_sorted_markdup.bam \
+            > ${SAMPLE_ID}_${ORGANISM}_mapping_sorted_markdup.bed
+        """
+
+}
+
+process FASTA_TO_BED {
+    publishDir "${params.outdir}/bed/organisms", pattern: "*.bed"
+    module "bedtools2-2.31.1/python-3.10.10"
+
+    input:
+        tuple val(SAMPLE_ID),
+              path(BAM), 
+              path(SAMPLE_BED), 
+              val(ORGANISM), 
+              path(REFERENCE)
+
+    output:
+        tuple val(SAMPLE_ID),
+              path(BAM),
+              path(SAMPLE_BED), 
+              path("*.bed"),
+              val(ORGANISM), 
+              path(REFERENCE), emit: organism_bed
+
+    script:
+        """
+        samtools faidx ${REFERENCE} > ref.fai
+        echo -e "\$(cut -f1 ref.fai)\t1\t\$(cut -f2 ref.fai)\t\$(cut -f1 ref.fai)" \
+            > ${ORGANISM}.bed
+        """
+
+}
+
 process GET_MAPPING_STATS {
     publishDir "${params.outdir}/mapping_stats", pattern: "*.csv"
-    module "samtools-1.14/python-3.12.0"
+    module "samtools-1.19.2/python-3.11.6"
+    module "bedtools2-2.31.1/python-3.10.10"
 
     input:
         tuple val(SAMPLE_ID), 
               path(BAM), 
+              path(SAMPLE_BED),
+              path(ORGANISM_BED),
               val(ORGANISM), 
               path(REFERENCE)
 
@@ -135,8 +196,14 @@ process GET_MAPPING_STATS {
         # Get max observed mapping quality for the mapped reads.
         MAX_VAL=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort -n | tail -1)
 
+        # Count duplicates.
+        DUPLICATE_COUNT=\$(samtools view -c -f 1024 ${BAM})
+
+        # Get genome coverage.
+        COVERAGE=\$(bedtools coverage -a ${ORGANISM_BED} -b ${SAMPLE_BED} | awk '{print \$8}')
+
         # Save values to output file.
-        echo "\${ALL_COUNT},\${UNMAPPED_COUNT},\${MAPPED_COUNT},\${MEAN_AND_MEDIAN},\${MIN_VAL},\${MAX_VAL}" \
+        echo "\${ALL_COUNT},\${UNMAPPED_COUNT},\${MAPPED_COUNT},\${MEAN_AND_MEDIAN},\${MIN_VAL},\${MAX_VAL},\${DUPLICATE_COUNT},\${COVERAGE}" \
             > ${SAMPLE_ID}_${ORGANISM}_mapping_stats.csv
         """
 
@@ -159,7 +226,7 @@ process COLLATE_MAPPING_STATS {
 
     script:
         """
-        echo "sample,organism,all_count,unmapped_count,mapped_count,mapped_mean_qual,mapped_median_qual,mapped_min_qual,mapped_max_qual" \
+        echo "sample,organism,all_count,unmapped_count,mapped_count,mapped_mean_qual,mapped_median_qual,mapped_min_qual,mapped_max_qual,duplicate_count,genome_coverage" \
             > collated_mapping_stats.csv
 
         for STATS in ${MAPPING_STATS_DIR}/*.csv; do

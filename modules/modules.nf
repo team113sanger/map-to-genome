@@ -122,16 +122,14 @@ process BAM_TO_BED {
 
     script:
         """
-        # Generate BED file from BAM for downstream use.
-        bedtools bamtobed -i ${SAMPLE_ID}_${ORGANISM}_mapping_sorted_markdup.bam \
-            > ${SAMPLE_ID}_${ORGANISM}_mapping_sorted_markdup.bed
+        bedtools bamtobed -i ${BAM} > ${SAMPLE_ID}_${ORGANISM}.bed
         """
 
 }
 
 process FASTA_TO_BED {
     publishDir "${params.outdir}/bed/organisms", pattern: "*.bed"
-    module "bedtools2-2.31.1/python-3.10.10"
+    module "samtools-1.19.2/python-3.11.6"
 
     input:
         tuple val(SAMPLE_ID),
@@ -150,7 +148,7 @@ process FASTA_TO_BED {
 
     script:
         """
-        samtools faidx ${REFERENCE} > ref.fai
+        samtools faidx -o ref.fai ${REFERENCE}
         echo -e "\$(cut -f1 ref.fai)\t1\t\$(cut -f2 ref.fai)\t\$(cut -f1 ref.fai)" \
             > ${ORGANISM}.bed
         """
@@ -189,12 +187,15 @@ process GET_MAPPING_STATS {
 
         # Get mean and median mapping qualities for the mapped reads.
         MEAN_AND_MEDIAN=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort | datamash -t, mean 1 median 1)
+        if [ -z \${MEAN_AND_MEDIAN} ]; then MEAN_AND_MEDIAN="0,0"; fi
 
         # Get min observed mapping quality for the mapped reads.
         MIN_VAL=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort -n | head -1)
+        if [ -z \${MIN_VAL} ]; then MIN_VAL="0"; fi
 
         # Get max observed mapping quality for the mapped reads.
         MAX_VAL=\$(samtools view -F 4 ${BAM} | awk '{print \$5}' | sort -n | tail -1)
+        if [ -z \${MAX_VAL} ]; then MAX_VAL="0"; fi
 
         # Count duplicates.
         DUPLICATE_COUNT=\$(samtools view -c -f 1024 ${BAM})

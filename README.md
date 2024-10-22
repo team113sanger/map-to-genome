@@ -11,8 +11,13 @@ For further information on [SPARKI](https://gitlab.internal.sanger.ac.uk/team113
 Below is a summary of what the pipeline *map-to-genome* does:
 
 - It creates an index for each reference genome provided as input using `bwa index`.
-- It takes the unmapped reads of all samples provided as input and aligns them against all reference genomes provided as input using `bwa mem`.
-
+- It takes the unmapped reads of all samples provided as input and aligns them against all reference genomes provided as input using `bwa mem`; PCR duplicates are marked up afterwards using `samtools markdup`
+- It calculates key mapping statistics for each 'sample-genome' pair, including:
+- - The number of mapped and unmapped reads.
+- - The mean and median mapping quality across all mapped reads.
+- - The proportion of PCR duplicates across mapped reads.
+- - The proportion of the genome that was covered during the mapping process.
+- It collates the mapping statistics of all sample-genome pairs into a single report.
 
 ## Inputs
 

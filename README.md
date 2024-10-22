@@ -28,3 +28,11 @@ Below is a summary of what the pipeline *map-to-genome* does:
 - - `organism`: the `organism` column must have the names of the organisms you'd like to investigate (e.g. `HPV16`)
 - - `reference`: the `reference` column must have paths to FASTA files.
 - `outdir`: this is the path to an output directory, where all results will be saved to.
+
+## Usage
+```
+module load nextflow
+
+nextflow run main.nf -params-file params.json -c nextflow.config -profile farm22
+```
+

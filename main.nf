@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl = 2
 
-include { GET_UNMAPPED_READS; INDEX_GENOME; MAP_TO_GENOME; GET_MAPPING_STATS; COLLATE_MAPPING_STATS } from './modules/modules.nf'
+include { GET_UNMAPPED_READS; INDEX_GENOME; MAP_TO_GENOME; BAM_TO_BED; FASTA_TO_BED; GET_MAPPING_STATS; COLLATE_MAPPING_STATS } from './modules/modules.nf'
 
 workflow {
     
@@ -37,8 +37,14 @@ workflow {
     // Align unmapped reads against given reference genomes.
     MAP_TO_GENOME(combined)
 
+    // Get BEDs from BAM files.
+    BAM_TO_BED(MAP_TO_GENOME.out.bam)
+
+    // Get BED from FASTA files.
+    FASTA_TO_BED(BAM_TO_BED.out.sample_bed)
+
     // Obtain mapping statistics for each sample.
-    GET_MAPPING_STATS(MAP_TO_GENOME.out.bam)
+    GET_MAPPING_STATS(FASTA_TO_BED.out.organism_bed)
 
     // Collect paths to mapping statistics files.
     GET_MAPPING_STATS.out.mapping_stats

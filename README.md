@@ -10,6 +10,9 @@ For further information on [SPARKI](https://gitlab.internal.sanger.ac.uk/team113
 
 Below is a summary of what the pipeline *map-to-genome* does:
 
+- It creates an index for each reference genome provided as input using `bwa index`.
+- It takes the unmapped reads of all samples provided as input and aligns them against all reference genomes provided as input using `bwa mem`.
+
 
 ## Inputs
 

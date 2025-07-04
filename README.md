@@ -4,7 +4,7 @@
 
 *map-to-genome* is a pipeline written in NextFlow that allows a further verification of SPARKI's hits. Say SPARKI has spotted HPV16 as a significant hit (i.e. with a high minimiser proportion and statistically relevant) in your samples and you'd like to further investigate and validate those hits for a publication. You can use this pipeline to help you achieve that!
 
-For further information on [SPARKI](https://gitlab.internal.sanger.ac.uk/team113_projects/jb62-projects/sparki) and our end-to-end pathogen identification pipeline, [*sparki-nf*](https://gitlab.internal.sanger.ac.uk/team113_projects/jb62-projects/sparki-nf), please refer to these tools' repositories.
+For further information on [SPARKI](https://github.com/team113sanger/sparki) and our end-to-end pathogen identification pipeline, [*sparki-nf*](https://github.com/team113sanger/sparki-nf), please refer to these tools' repositories.
 
 ## Pipeline summary
 
@@ -31,8 +31,6 @@ Below is a summary of what the pipeline *map-to-genome* does:
 
 ## Usage
 ```
-module load nextflow
-
 nextflow run main.nf -params-file params.json -c nextflow.config -profile farm22
 ```
 

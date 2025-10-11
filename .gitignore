@@ -1,4 +1,10 @@
-test/*
+tests/testdata/**/*.cram*
+tests/testdata/**/*.bam*
+tests/testdata/**/*.fa*
+tests/testdata/**/*.fna*
+tests/testdata/**/*.csv
 work/*
 .nextflow/*
 .nextflow.log*
+.nf-test*
+

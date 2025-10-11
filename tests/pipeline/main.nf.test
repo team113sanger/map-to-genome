@@ -1,0 +1,21 @@
+nextflow_pipeline {
+
+    name "Test workflow main.nf"
+    script "main.nf"
+
+    test("The pipeline runs successfully ") {
+
+        when {
+            params {
+                bam_files = "${baseDir}/tests/testdata/bam_files/bam_files.csv"
+                ref_genomes = "${baseDir}/tests/testdata/reference_genomes/reference_genomes.csv"
+            }
+        }
+
+        then {
+            // Check the pipeline runs successfully.
+            assert workflow.success
+            assert workflow.exitStatus == 0
+        }
+    }
+}

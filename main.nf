@@ -8,9 +8,10 @@ include {
     MARK_PCR_DUPLICATES ;
     BAM_TO_BED ;
     FASTA_TO_BED ;
-    GET_MAPPING_STATS ;
+    EXTRACT_READ_INFO ;
     GET_COVERAGE ;
-    COLLATE_MAPPING_STATS
+    COLLATE_READ_INFO_AND_COVERAGE ;
+    COLLATE_ALL_SAMPLE_GENOME_PAIRS
 } from './modules/modules.nf'
 
 workflow {
@@ -54,23 +55,21 @@ workflow {
     // Get BED from FASTA files.
     FASTA_TO_BED(BAM_TO_BED.out.sample_bed)
 
-    // Obtain mapping statistics for each sample.
-    GET_MAPPING_STATS(FASTA_TO_BED.out.sample_and_organism_bed)
+    // Extract read info.
+    EXTRACT_READ_INFO(FASTA_TO_BED.out.sample_and_organism_bed)
 
     // Get coverage.
-    GET_COVERAGE(GET_MAPPING_STATS.out.mapping_stats_before_coverage)
+    GET_COVERAGE(EXTRACT_READ_INFO.out.read_info)
 
-    // Collect paths to mapping statistics files.
-    GET_COVERAGE.out.mapping_stats_after_coverage
+    // Collate read info and coverage.
+    COLLATE_READ_INFO_AND_COVERAGE(GET_COVERAGE.out.read_info_and_coverage)
+
+    // Collect paths to mapping stats files.
+    COLLATE_READ_INFO_AND_COVERAGE.out.mapping_stats
         .map { it[1] }
         .collect()
         .set { all_mapping_stats }
 
-    mapping_stats_dir = file("${params.outdir}/mapping_stats/")
-
-    // Collate mapping statistics
-    COLLATE_MAPPING_STATS(
-        all_mapping_stats,
-        mapping_stats_dir,
-    )
+    // Collate mapping stats across all sample-genome pairs.
+    COLLATE_ALL_SAMPLE_GENOME_PAIRS(all_mapping_stats)
 }
